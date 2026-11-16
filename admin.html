@@ -40,6 +40,13 @@ tr:nth-child(even) td{background:rgba(217,210,196,.16)}
 .err{color:var(--warn);font-weight:600;font-size:13.5px;margin-top:10px}
 .hide{display:none}
 .note{font-size:12.5px;color:var(--ink-soft);line-height:1.55;margin-top:14px;font-style:italic}
+details.finales{margin-top:14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+details.finales summary{cursor:pointer;padding:11px 14px;font-weight:700;font-size:13.5px;color:var(--accent-deep);background:var(--accent-soft);list-style:none}
+details.finales summary::-webkit-details-marker{display:none}
+details.finales summary::before{content:"▸ "}
+details.finales[open] summary::before{content:"▾ "}
+details.finales .inner{padding:4px 14px 12px;overflow-x:auto}
+details.finales table{margin-top:0}
 </style>
 </head>
 <body>
@@ -97,6 +104,7 @@ tr:nth-child(even) td{background:rgba(217,210,196,.16)}
     </div>
     <div id="suiviSummary" style="margin-top:14px"></div>
     <div style="overflow-x:auto;margin-top:6px"><table id="suiviTbl"></table></div>
+    <div id="suiviFinalWrap"></div>
     <p class="note">Suivi manuel, enregistré sur ce poste. Les signatures restent sur l'appareil de chaque magasin (seul le PDF est envoyé par e-mail), il n'est donc pas possible de les remonter automatiquement sans serveur central. Mettez à jour l'état dès réception de chaque PDF.</p>
   </div>
 </div>
@@ -323,24 +331,42 @@ function suiviKey(){ return `edgard_suivi_${document.getElementById("suiviAnnee"
 function loadSuivi(){ try{ return JSON.parse(localStorage.getItem(suiviKey()))||{}; }catch(e){ return {}; } }
 function saveSuivi(map){ try{ localStorage.setItem(suiviKey(), JSON.stringify(map)); }catch(e){} }
 const ETATS={ attente:{lbl:"⏳ En attente",bg:"#f2ede1",fg:"#8a6d3a"}, recu:{lbl:"📩 Reçu (à vérifier)",bg:"#e7eef6",fg:"#2c5b8a"}, complet:{lbl:"✅ Complet",bg:"#e4efe9",fg:"#0e5d56"} };
+function suiviRowHtml(s,map){
+  const et=map[s.code]||"attente", c=ETATS[et];
+  let opts="";
+  Object.keys(ETATS).forEach(k=>{ opts+=`<option value="${k}"${k===et?" selected":""}>${ETATS[k].lbl}</option>`; });
+  return `<tr><td class="code">${s.nom}</td><td><select data-code="${s.code}" class="suivi-sel" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;font-family:'Hanken Grotesk';font-weight:700;background:${c.bg};color:${c.fg}">${opts}</select></td></tr>`;
+}
 function renderSuivi(){
-  const stores=getStoreList(), tbl=document.getElementById("suiviTbl"), sum=document.getElementById("suiviSummary");
-  if(!stores.length){ tbl.innerHTML=""; sum.innerHTML=`<p class="muted">Déposez d'abord l'Excel ci-dessus pour charger la liste des magasins. Le suivi apparaîtra ensuite ici.</p>`; return; }
+  const stores=getStoreList(), tbl=document.getElementById("suiviTbl"), sum=document.getElementById("suiviSummary"), finalWrap=document.getElementById("suiviFinalWrap");
+  if(!stores.length){ tbl.innerHTML=""; finalWrap.innerHTML=""; sum.innerHTML=`<p class="muted">Déposez d'abord l'Excel ci-dessus pour charger la liste des magasins. Le suivi apparaîtra ensuite ici.</p>`; return; }
   const map=loadSuivi();
+  // Une fois "Complet" (tout le monde a signé), le magasin quitte la liste principale
+  // et part dans la section « Finalisées » ci-dessous, pour ne garder au-dessus que
+  // ce qui reste réellement à suivre.
+  const actifs=stores.filter(s=>(map[s.code]||"attente")!=="complet");
+  const finis=stores.filter(s=>(map[s.code]||"attente")==="complet");
+
   let h=`<thead><tr><th>Magasin</th><th style="width:230px">État</th></tr></thead><tbody>`;
-  stores.forEach(s=>{
-    const et=map[s.code]||"attente", c=ETATS[et];
-    let opts="";
-    Object.keys(ETATS).forEach(k=>{ opts+=`<option value="${k}"${k===et?" selected":""}>${ETATS[k].lbl}</option>`; });
-    h+=`<tr><td class="code">${s.nom}</td><td><select data-code="${s.code}" class="suivi-sel" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;font-family:'Hanken Grotesk';font-weight:700;background:${c.bg};color:${c.fg}">${opts}</select></td></tr>`;
-  });
+  if(actifs.length){ actifs.forEach(s=>{ h+=suiviRowHtml(s,map); }); }
+  else{ h+=`<tr><td colspan="2" class="muted" style="text-align:center;padding:16px">Tous les magasins sont finalisés pour ce mois — voir ci-dessous. 🎉</td></tr>`; }
   tbl.innerHTML=h+"</tbody>";
-  tbl.querySelectorAll(".suivi-sel").forEach(sel=>{
+
+  if(finis.length){
+    let hf=`<thead><tr><th>Magasin</th><th style="width:230px">État</th></tr></thead><tbody>`;
+    finis.forEach(s=>{ hf+=suiviRowHtml(s,map); });
+    finalWrap.innerHTML=`<details class="finales"><summary>✅ Finalisées (${finis.length})</summary><div class="inner"><table>${hf}</table></div></details>`;
+  } else {
+    finalWrap.innerHTML="";
+  }
+
+  document.querySelectorAll("#suiviTbl .suivi-sel, #suiviFinalWrap .suivi-sel").forEach(sel=>{
     sel.onchange=e=>{ const m=loadSuivi(); m[e.target.dataset.code]=e.target.value; saveSuivi(m); renderSuivi(); };
   });
+
   const total=stores.length;
-  const complet=stores.filter(s=>(map[s.code]||"attente")==="complet").length;
-  const reste=stores.filter(s=>(map[s.code]||"attente")!=="complet").map(s=>s.nom);
+  const complet=finis.length;
+  const reste=actifs.map(s=>s.nom);
   const moisTxt=`${MOIS[+document.getElementById("suiviMois").value]} ${document.getElementById("suiviAnnee").value}`;
   let banner=`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:11px 14px;border-radius:10px;background:#f7f4ec;border:1.5px solid var(--line)">
     <b>${moisTxt}</b><span>${total} magasins</span>
