@@ -90,6 +90,9 @@ tbody textarea{resize:vertical;line-height:1.35}
 .in-num{width:54px;text-align:center}
 .in-com{min-width:108px}
 .in-com-ta{min-width:108px;min-height:54px}
+.jo-wrap{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.jo-label{font-size:9.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.in-jo{width:54px;text-align:center}
 .sig-cell{white-space:nowrap;text-align:center}
 .sig-btn{border:1.5px solid var(--accent);color:var(--accent);background:#fff;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:"Hanken Grotesk";white-space:nowrap;transition:.15s}
 .sig-btn:hover{background:var(--accent-soft)}
@@ -307,11 +310,14 @@ const SYNC_SAVE_URL = "https://edgard-opticiens.app.n8n.cloud/webhook/variables-
 const SYNC_LOAD_URL = "https://edgard-opticiens.app.n8n.cloud/webhook/variables-etat-load";   // webhook n8n : RECHARGER l'état en cours
 
 const MOTIFS = ["","CP","CSS","AM","MTT","MAT","PAT","CSN","PAR","AT","EVT","ANR","CR"];
-// RTT : motif réservé au magasin BIARRO uniquement (accord local specifique à ce magasin), ajouté le 2026-10-14.
-// Appliqué dans enterApp() une fois le magasin connu : ajouté à MOTIFS + à la légende (écran et PDF).
-const RTT_STORES = ["BIARRO"];
+// RTT : motif réservé aux magasins/entités concernés par un accord RTT (BIARRO, puis Edgard Développement
+// et Edgard Dev Nantes ajoutés le 2026-11-23). Appliqué dans enterApp() une fois le magasin connu :
+// ajouté à MOTIFS + à la légende (écran et PDF).
+const RTT_STORES = ["BIARRO", "EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
 /* Magasins pour lesquels la colonne Commentaires accepte plusieurs lignes (textarea) */
 const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
+/* Magasins pour lesquels on saisit, par salarié en forfait jours, le nombre de jours ouvrés du mois */
+const JOURS_OUVRES_STORES = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
 const MOIS = ["JANVIER","FÉVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOÛT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DÉCEMBRE"];
 
 function blankAbs(){ return {debut:"",fin:"",joursCP:"",motif:"",heures:""}; }
@@ -553,7 +559,7 @@ function periodKey(){ return `edgard_var_${STORE.code}_${$("annee").value}-${Str
 function freshState(){
   return (STORE.collaborateurs||[]).filter(c=>removedKeys.indexOf(c.nom+"|"+c.prenom)===-1).map(c=>({
     nom:c.nom, prenom:c.prenom, tps:c.tps||"", transport:c.transport||"",
-    mutuelle:c.mutuelle||"", tr:c.tr||"", commentaires:c.commentaires||"",
+    mutuelle:c.mutuelle||"", tr:c.tr||"", commentaires:c.commentaires||"", joursOuvres:"",
     sig:null, absences:[blankAbs()]
   }));
 }
@@ -621,7 +627,8 @@ function applySnapshot(d){
     return Object.assign({}, c, {
       absences:(e.absences&&e.absences.length)?e.absences:[blankAbs()], sig:e.sig||null,
       transport:e.transport!=null?e.transport:c.transport, mutuelle:e.mutuelle!=null?e.mutuelle:c.mutuelle,
-      tr:e.tr!=null?e.tr:c.tr, commentaires:e.commentaires!=null?e.commentaires:c.commentaires
+      tr:e.tr!=null?e.tr:c.tr, commentaires:e.commentaires!=null?e.commentaires:c.commentaires,
+      joursOuvres:e.joursOuvres!=null?e.joursOuvres:c.joursOuvres
     });
   });
   dirSig = d.dirSig || null;
@@ -698,7 +705,7 @@ function loadSnapshot(per){
       if(d.state && d.state.length){
         state=d.state.map(e=>({
           nom:e.nom, prenom:e.prenom, tps:e.tps||"", transport:e.transport||"",
-          mutuelle:e.mutuelle||"", tr:e.tr||"", commentaires:e.commentaires||"",
+          mutuelle:e.mutuelle||"", tr:e.tr||"", commentaires:e.commentaires||"", joursOuvres:e.joursOuvres||"",
           sig:e.sig||null, absences:(e.absences&&e.absences.length)?e.absences:[blankAbs()]
         }));
       }
@@ -743,7 +750,10 @@ function renderTable(){
           (canRemove ? `<button class="rm-emp" data-rmemp="${gi}" title="À utiliser si la personne a quitté l'entreprise et n'a pas encore été retirée du fichier source">Retirer</button>` : "") +
           `</td>`;
         h += `<td class="c-prenom" rowspan="${k}">${esc(c.prenom)}</td>`;
-        h += `<td class="c-tps" rowspan="${k}">${esc(c.tps)}</td>`;
+        const joWidget = JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1
+          ? `<div class="jo-wrap"><span class="jo-label">J. ouvrés du mois</span><input class="in-jo" type="number" min="0" max="31" step="0.5" data-emp="${gi}" data-f="joursOuvres" value="${esc(c.joursOuvres)}"></div>`
+          : "";
+        h += `<td class="c-tps" rowspan="${k}">${esc(c.tps)}${joWidget}</td>`;
       }
       const rm = ai>0 ? `<button class="rm-abs" data-g="${gi}" data-a="${ai}" title="Supprimer cette absence">×</button>` : "";
       h += `<td class="abs">${rm}<input type="date" data-g="${gi}" data-a="${ai}" data-f="debut" value="${esc(a.debut)}"></td>`;
@@ -911,7 +921,9 @@ function buildPrintable(sigPng){
     return c.absences.map((a,ai)=>{
       let h=`<tr${ai===k-1?' class="emp-end"':''}>`;
       if(ai===0){
-        h+=`<td rowspan="${k}" class="fit" style="${B}font-weight:700"><span style="white-space:nowrap;display:inline-block">${esc(c.nom)}</span></td><td rowspan="${k}" class="fit" style="${B}"><span style="white-space:nowrap;display:inline-block">${esc(c.prenom)}</span></td><td rowspan="${k}" style="${B}">${esc(c.tps)}</td>`;
+        const joPdf = (JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1 && c.joursOuvres)
+          ? `<br><span style="font-size:8px;color:#6b6456">${esc(c.joursOuvres)} j. ouvrés</span>` : "";
+        h+=`<td rowspan="${k}" class="fit" style="${B}font-weight:700"><span style="white-space:nowrap;display:inline-block">${esc(c.nom)}</span></td><td rowspan="${k}" class="fit" style="${B}"><span style="white-space:nowrap;display:inline-block">${esc(c.prenom)}</span></td><td rowspan="${k}" style="${B}">${esc(c.tps)}${joPdf}</td>`;
       }
       h+=`<td style="${Babs}">${esc(fmtDate(a.debut))}</td><td style="${Babs}">${esc(fmtDate(a.fin))}</td><td style="${Babs}text-align:center">${esc(a.joursCP)}</td><td style="${Babs}text-align:center;font-weight:700">${esc(a.motif)}</td><td style="${Babs}text-align:center">${esc(a.heures)}</td>`;
       if(ai===0){
@@ -1099,7 +1111,7 @@ function buildPayload(){
     complet:(total>0 && sc===total),
     date_envoi:new Date().toISOString(),
     collaborateurs:state.map(c=>({
-      nom:c.nom, prenom:c.prenom, tps:c.tps,
+      nom:c.nom, prenom:c.prenom, tps:c.tps, joursOuvres:c.joursOuvres,
       transport:c.transport, mutuelle:c.mutuelle, tr:c.tr,
       commentaires:c.commentaires, signe:!!c.sig,
       absences:(c.absences||[]).filter(a=>a.debut||a.fin||a.motif||a.joursCP||a.heures)
