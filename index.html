@@ -311,13 +311,15 @@ const SYNC_LOAD_URL = "https://edgard-opticiens.app.n8n.cloud/webhook/variables-
 
 const MOTIFS = ["","CP","CSS","AM","MTT","MAT","PAT","CSN","PAR","AT","EVT","ANR","CR"];
 // RTT : motif réservé aux magasins/entités concernés par un accord RTT (BIARRO, puis Edgard Développement
-// et Edgard Dev Nantes ajoutés le 2026-11-23). Appliqué dans enterApp() une fois le magasin connu :
+// et Edgard Dev Service Com ajoutés le 2026-11-23). Appliqué dans enterApp() une fois le magasin connu :
 // ajouté à MOTIFS + à la légende (écran et PDF).
-const RTT_STORES = ["BIARRO", "EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
+// Note : "EDGARD_DEV_NANTES" retiré le 2026-11-23 (code d'accès mort, sans fiche associée ; "Edgard Dev
+// Nantes" désigne en réalité EDGARD_DEV_SERVICE_COM, déjà couvert ci-dessous).
+const RTT_STORES = ["BIARRO", "EDGARD_DEVELOPPEMENT", "EDGARD_DEV_SERVICE_COM"];
 /* Magasins pour lesquels la colonne Commentaires accepte plusieurs lignes (textarea) */
-const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
+const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_SERVICE_COM"];
 /* Magasins pour lesquels on saisit, par salarié en forfait jours, le nombre de jours ouvrés du mois */
-const JOURS_OUVRES_STORES = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
+const JOURS_OUVRES_STORES = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_SERVICE_COM"];
 /* Détecte un salarié au forfait jours à partir du texte libre de la colonne "Tps travail hebdo."
    (ex. "Forfait jour", "Forfait\njour", "FF Jrs") : on ne propose "jours ouvrés du mois" que pour ceux-là. */
 function isForfaitJours(tps){ return /forfait|ff\s*jrs?/i.test(String(tps||"")); }
@@ -431,7 +433,7 @@ function rosterGet(code){
   });
 }
 
-var DIR_STORES = ["ANGO","BIARRO","BORDO","CAENPO","CHATO","CHEMILLO","CHOLO","DUNES","ECUME","EDGARD_DEVELOPPEMENT","EDGARD_DEV_SERVICE_COM","EDGARD_DEV_NANTES","EDGARD_DEV_TOURS","FORMIO","GIRO","HAVRO","JISAM","LYONO","MANSO","MARAIS","MARSEILLO","MUDO","NANCEO","NANTO","NICEO","NIORTO","ORLO","REIMO","STRABO","TURO"];
+var DIR_STORES = ["ANGO","BIARRO","BORDO","CAENPO","CHATO","CHEMILLO","CHOLO","DUNES","ECUME","EDGARD_DEVELOPPEMENT","EDGARD_DEV_SERVICE_COM","FORMIO","GIRO","HAVRO","JISAM","LYONO","MANSO","MARAIS","MARSEILLO","MUDO","NANCEO","NANTO","NICEO","NIORTO","ORLO","REIMO","STRABO","TURO"];
 var RH_VALUE = "__RH__";
 
 const QS = new URLSearchParams(location.search);
