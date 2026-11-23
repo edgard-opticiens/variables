@@ -79,15 +79,17 @@ tbody tr.grp-even td{background:rgba(217,210,196,.16)}
 .c-tps{color:var(--ink-soft);white-space:nowrap}
 td.abs{background:rgba(228,239,233,.45)}
 td.rh{background:rgba(242,237,225,.55)}
-tbody input,tbody select{width:100%;border:1px solid transparent;background-color:transparent;border-radius:7px;padding:5px 5px;font-family:"Hanken Grotesk";font-size:12px;color:var(--ink)}
+tbody input,tbody select,tbody textarea{width:100%;border:1px solid transparent;background-color:transparent;border-radius:7px;padding:5px 5px;font-family:"Hanken Grotesk";font-size:12px;color:var(--ink)}
 tbody select{-webkit-appearance:none;-moz-appearance:none;appearance:none;min-width:66px;padding-right:20px;font-weight:700;color:var(--ink);background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%230e5d56'/></svg>");background-repeat:no-repeat;background-position:right 7px center}
 tbody select:focus{background-color:#fff}
 tbody select option{color:#16242a;background:#fff;font-weight:600}
-tbody input:hover,tbody select:hover{border-color:var(--line)}
-tbody input:focus,tbody select:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px var(--accent-soft)}
+tbody input:hover,tbody select:hover,tbody textarea:hover{border-color:var(--line)}
+tbody input:focus,tbody select:focus,tbody textarea:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px var(--accent-soft)}
 tbody input[type=date]{min-width:104px;font-size:11.5px}
+tbody textarea{resize:vertical;line-height:1.35}
 .in-num{width:54px;text-align:center}
 .in-com{min-width:108px}
+.in-com-ta{min-width:108px;min-height:54px}
 .sig-cell{white-space:nowrap;text-align:center}
 .sig-btn{border:1.5px solid var(--accent);color:var(--accent);background:#fff;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:"Hanken Grotesk";white-space:nowrap;transition:.15s}
 .sig-btn:hover{background:var(--accent-soft)}
@@ -308,6 +310,8 @@ const MOTIFS = ["","CP","CSS","AM","MTT","MAT","PAT","CSN","PAR","AT","EVT","ANR
 // RTT : motif réservé au magasin BIARRO uniquement (accord local specifique à ce magasin), ajouté le 2026-10-14.
 // Appliqué dans enterApp() une fois le magasin connu : ajouté à MOTIFS + à la légende (écran et PDF).
 const RTT_STORES = ["BIARRO"];
+/* Magasins pour lesquels la colonne Commentaires accepte plusieurs lignes (textarea) */
+const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
 const MOIS = ["JANVIER","FÉVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOÛT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DÉCEMBRE"];
 
 function blankAbs(){ return {debut:"",fin:"",joursCP:"",motif:"",heures:""}; }
@@ -751,7 +755,9 @@ function renderTable(){
         h += `<td class="rh" rowspan="${k}"><input class="in-num" type="text" data-emp="${gi}" data-f="transport" value="${esc(c.transport)}"></td>`;
         h += `<td class="rh" rowspan="${k}"><input class="in-num" type="text" data-emp="${gi}" data-f="mutuelle" value="${esc(c.mutuelle)}"></td>`;
         h += `<td class="rh" rowspan="${k}"><input class="in-num" type="text" data-emp="${gi}" data-f="tr" value="${esc(c.tr)}"></td>`;
-        h += `<td rowspan="${k}"><input class="in-com" type="text" data-emp="${gi}" data-f="commentaires" value="${esc(c.commentaires)}"></td>`;
+        h += COMMENTAIRES_MULTILIGNE.indexOf(STORE.code) !== -1
+          ? `<td rowspan="${k}"><textarea class="in-com-ta" rows="2" data-emp="${gi}" data-f="commentaires">${esc(c.commentaires)}</textarea></td>`
+          : `<td rowspan="${k}"><input class="in-com" type="text" data-emp="${gi}" data-f="commentaires" value="${esc(c.commentaires)}"></td>`;
         h += `<td class="sig-cell" rowspan="${k}" id="sig-${gi}"></td>`;
       }
       tr.innerHTML = h;
@@ -910,7 +916,7 @@ function buildPrintable(sigPng){
       h+=`<td style="${Babs}">${esc(fmtDate(a.debut))}</td><td style="${Babs}">${esc(fmtDate(a.fin))}</td><td style="${Babs}text-align:center">${esc(a.joursCP)}</td><td style="${Babs}text-align:center;font-weight:700">${esc(a.motif)}</td><td style="${Babs}text-align:center">${esc(a.heures)}</td>`;
       if(ai===0){
         const sp=sigPng.collab[gi];
-        h+=`<td rowspan="${k}" style="${B}text-align:center">${esc(c.transport)}</td><td rowspan="${k}" style="${B}text-align:center">${esc(c.mutuelle)}</td><td rowspan="${k}" style="${B}text-align:center">${esc(c.tr)}</td><td rowspan="${k}" style="${B}vertical-align:top">${esc(c.commentaires)}</td><td rowspan="${k}" style="${B}text-align:center">${sp?`<img src="${sp}" style="height:32px;max-width:96px">`:""}</td>`;
+        h+=`<td rowspan="${k}" style="${B}text-align:center">${esc(c.transport)}</td><td rowspan="${k}" style="${B}text-align:center">${esc(c.mutuelle)}</td><td rowspan="${k}" style="${B}text-align:center">${esc(c.tr)}</td><td rowspan="${k}" style="${B}vertical-align:top;white-space:pre-line">${esc(c.commentaires)}</td><td rowspan="${k}" style="${B}text-align:center">${sp?`<img src="${sp}" style="height:32px;max-width:96px">`:""}</td>`;
       }
       h+="</tr>"; return h;
     }).join("");
