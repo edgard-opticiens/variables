@@ -313,11 +313,14 @@ const MOTIFS = ["","CP","CSS","AM","MTT","MAT","PAT","CSN","PAR","AT","EVT","ANR
 // RTT : motif réservé aux magasins/entités concernés par un accord RTT (BIARRO, puis Edgard Développement
 // et Edgard Dev Nantes ajoutés le 2026-11-23). Appliqué dans enterApp() une fois le magasin connu :
 // ajouté à MOTIFS + à la légende (écran et PDF).
-const RTT_STORES = ["BIARRO", "EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
+const RTT_STORES = ["BIARRO", "EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
 /* Magasins pour lesquels la colonne Commentaires accepte plusieurs lignes (textarea) */
-const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
+const COMMENTAIRES_MULTILIGNE = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
 /* Magasins pour lesquels on saisit, par salarié en forfait jours, le nombre de jours ouvrés du mois */
-const JOURS_OUVRES_STORES = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES"];
+const JOURS_OUVRES_STORES = ["EDGARD_DEVELOPPEMENT", "EDGARD_DEV_NANTES", "EDGARD_DEV_SERVICE_COM"];
+/* Détecte un salarié au forfait jours à partir du texte libre de la colonne "Tps travail hebdo."
+   (ex. "Forfait jour", "Forfait\njour", "FF Jrs") : on ne propose "jours ouvrés du mois" que pour ceux-là. */
+function isForfaitJours(tps){ return /forfait|ff\s*jrs?/i.test(String(tps||"")); }
 const MOIS = ["JANVIER","FÉVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOÛT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DÉCEMBRE"];
 
 function blankAbs(){ return {debut:"",fin:"",joursCP:"",motif:"",heures:""}; }
@@ -750,7 +753,7 @@ function renderTable(){
           (canRemove ? `<button class="rm-emp" data-rmemp="${gi}" title="À utiliser si la personne a quitté l'entreprise et n'a pas encore été retirée du fichier source">Retirer</button>` : "") +
           `</td>`;
         h += `<td class="c-prenom" rowspan="${k}">${esc(c.prenom)}</td>`;
-        const joWidget = JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1
+        const joWidget = (JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1 && isForfaitJours(c.tps))
           ? `<div class="jo-wrap"><span class="jo-label">J. ouvrés du mois</span><input class="in-jo" type="number" min="0" max="31" step="0.5" data-emp="${gi}" data-f="joursOuvres" value="${esc(c.joursOuvres)}"></div>`
           : "";
         h += `<td class="c-tps" rowspan="${k}">${esc(c.tps)}${joWidget}</td>`;
@@ -921,7 +924,7 @@ function buildPrintable(sigPng){
     return c.absences.map((a,ai)=>{
       let h=`<tr${ai===k-1?' class="emp-end"':''}>`;
       if(ai===0){
-        const joPdf = (JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1 && c.joursOuvres)
+        const joPdf = (JOURS_OUVRES_STORES.indexOf(STORE.code) !== -1 && isForfaitJours(c.tps) && c.joursOuvres)
           ? `<br><span style="font-size:8px;color:#6b6456">${esc(c.joursOuvres)} j. ouvrés</span>` : "";
         h+=`<td rowspan="${k}" class="fit" style="${B}font-weight:700"><span style="white-space:nowrap;display:inline-block">${esc(c.nom)}</span></td><td rowspan="${k}" class="fit" style="${B}"><span style="white-space:nowrap;display:inline-block">${esc(c.prenom)}</span></td><td rowspan="${k}" style="${B}">${esc(c.tps)}${joPdf}</td>`;
       }
