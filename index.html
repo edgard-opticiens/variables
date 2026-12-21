@@ -437,7 +437,8 @@ var DIR_STORES = ["ANGO","BIARRO","BORDO","CAENPO","CHATO","CHEMILLO","CHOLO","D
 var RH_VALUE = "__RH__";
 
 const QS = new URLSearchParams(location.search);
-const AUTO_CODE = QS.get("mag");          // ouverture directe depuis le tableau de bord RH
+const AUTO_CODE = QS.get("mag");          // ouverture directe depuis le tableau de bord RH, ou magasin du directeur relance (voir AUTO_DIR)
+const AUTO_DIR = QS.get("dir") === "1";   // ajoute le 2026-12-21 : lien de relance envoye a un DIRECTEUR (pas RH) — AUTO_CODE designe alors son propre magasin, pas un raccourci RH ; sans ce flag, ?mag= seul seul forcait a tort la connexion en mode RH, empechant le directeur de saisir son propre code magasin
 const AUTO_PERIODE = QS.get("periode");   // format "YYYY-MM"
 const EMBEDDED = window.parent && window.parent !== window;
 let GATE_STEP = "login";                  // "login" -> "pick" (RH : choix du magasin)
@@ -452,7 +453,12 @@ function showLoginGate(){
   GATE_STEP = "login";
   $("gate").style.display = ""; $("app").style.display = "none"; $("actionbar").style.display = "none";
   $("pin").style.display = ""; $("pin").value = ""; $("pin-btn").textContent = "Accéder";
-  if(AUTO_CODE){                           // lien direct RH : pas de choix de magasin
+  if(AUTO_CODE && AUTO_DIR){                // lien de relance envoye a un directeur : son magasin est preselectionne, mais on garde le mode directeur (son propre code magasin, pas le code RH)
+    fillSelect([{value:AUTO_CODE,label:AUTO_CODE.replace(/_/g," ")}], "— Connexion —");
+    $("store-select").value = AUTO_CODE; $("store-select").style.display = "none";
+    $("gate-store").textContent = "Variables de paie — " + AUTO_CODE.replace(/_/g," ");
+    $("gate-sub").textContent = "Saisissez le code d'accès de votre magasin";
+  } else if(AUTO_CODE){                     // lien direct RH : pas de choix de magasin
     fillSelect([{value:RH_VALUE,label:"Ressources humaines (RH)"}], "— Connexion —");
     $("store-select").value = RH_VALUE; $("store-select").style.display = "none";
     $("gate-store").textContent = "Connexion RH";
